@@ -15,13 +15,13 @@ Turnstile は reCAPTCHA のような画像パズルを基本的に出さず、�
 | Cloudflare の関与 | **DNS のみ**（グレークラウド）。リクエストは Cloudflare のエッジを経由しない |
 | Cloudflare プラン | Free |
 | ウィジェット | 名前 `dot` / モード `Managed` / ホスト名は `dot.okamomedia.tokyo` のみ |
-| Pre-clearance | 無効（理由は [8. Pre-clearance](#8-pre-clearanceセキュリティルールのスキップ)） |
+| Pre-clearance | 無効（理由は [9. Pre-clearance](#9-pre-clearanceセキュリティルールのスキップ)） |
 | キーの置き場所 | サイトキー: ビルド時に JS へ埋め込み / シークレットキー: Cloud Run の環境変数 |
 
 `dot-pixel-art-618998311123.asia-northeast1.run.app` も同じサービスを指すが、
 ウィジェットのホスト名に登録していないため、**この URL では Turnstile が動かない**
 （`110200 Domain not authorized` になり送信できない）。run.app も常用するなら
-ホスト名に追加すること（[9. 前提が変わったとき](#9-前提が変わったときの要注意事項)）。
+ホスト名に追加すること（[10. 前提が変わったとき](#10-前提が変わったときの要注意事項)）。
 
 ## 2. Google reCAPTCHA との違い
 
@@ -84,9 +84,55 @@ sequenceDiagram
 | JSON として不正なボディ | 400 | `INVALID_JSON` |
 | 入力モデレーションでブロック | 400 | `CONTENT_BLOCKED` |
 
-## 4. キーの発行手順
+## 4. 画面遷移がなくても判定できる理由
 
-### 4-1. ウィジェットを追加する
+Turnstile は「ページ」ではなく **その場で走る JavaScript チャレンジ** で判定する。
+そのため、このアプリのように画面遷移がない（フォーム 1 枚だけの）構成でも問題なく動作する。
+ウィジェットを描画した瞬間から `challenges.cloudflare.com` の iframe 内で以下を実行・観測し、
+スコア化した結果をトークンとして返す。
+
+| 観測対象 | 内容 |
+| --- | --- |
+| proof-of-work | 計算パズルを解かせる（CPU コストを強い、大量実行を不利にする） |
+| proof-of-space | メモリ割り当てを要求する |
+| ブラウザ API のプローブ | WebGL / Canvas / Web Audio / WebGPU などの値が実機として整合しているか |
+| 挙動 | マウス・タッチ・フォーカス・入力タイミング |
+| 実行環境の整合性 | ヘッドレス特有の痕跡、CDP 接続、`navigator` の不自然さ、iframe の状態 |
+| ネットワーク信号（Cloudflare 側） | IP レピュテーション、ASN、TLS/HTTP2 フィンガープリント、UA と挙動の一致 |
+
+判定ロジックは Cloudflare 側にあり、アプリは結果（署名付きトークン）を受け取って
+`siteverify` するだけ。Managed モードでは、リスクが低い訪問者は無操作のまま通過する。
+
+### `/api/generate` をボットが投げにくい理由
+
+```mermaid
+flowchart LR
+    A["ボットが直接 POST"] -->|"トークン無し"| R["403 TURNSTILE_FAILED<br/>Gemini は呼ばない"]
+    B["実ブラウザでウィジェット通過"] --> T["トークン発行（署名付き）"]
+    T -->|"1 回限り / 300 秒 / ドメイン・IP 紐付け"| V["siteverify で検証"]
+    V -->|"成功"| G["Gemini 呼び出し"]
+```
+
+| 防御 | 効果 |
+| --- | --- |
+| トークン必須 | curl / Postman / 他サイトの JS からは 403。**課金対象の Gemini を呼ばせない** |
+| 署名検証 | トークンは偽造できない（secret はサーバーのみ） |
+| ドメイン紐付け | 別ドメインで発行したトークンは使えない |
+| 1 回限り | 使い回し不可。実装側も送信のたびにリセットして取得し直す |
+| 300 秒で失効 | 事前に溜めて一括送信できない |
+| IP 紐付け | トークンの横流しができない |
+
+結果として、ボットは **1 リクエストごとに実ブラウザ環境でチャレンジを通す**必要があり、
+そのコストが抑止力になる。
+
+> Turnstile はレート制限ではない。突破できるボット（実ブラウザ + 住宅用プロキシ、
+> CAPTCHA 解決サービス）は存在し、通過後は解いた速度で投げられる。
+> 悪用が増えた場合は IP 単位のレート制限の追加を検討する
+> （[10. 前提が変わったとき](#10-前提が変わったときの要注意事項)）。
+
+## 5. キーの発行手順
+
+### 5-1. ウィジェットを追加する
 
 ![Turnstile widgets 一覧](./screenshot/turnstile_add_01.png)
 
@@ -96,19 +142,19 @@ sequenceDiagram
 > 「Set up with Spin」は AI コーディングエージェントにウィジェット作成〜サーバー実装まで
 > 自動でやらせる機能。本リポジトリは実装済みなので **使わない**（二重実装になる）。
 
-### 4-2. 名前・ホスト名・モードを設定する
+### 5-2. 名前・ホスト名・モードを設定する
 
 ![ウィジェット設定画面](./screenshot/turnstile_add_02.png)
 
 | 項目 | 設定値 | 注意点 |
 | --- | --- | --- |
 | Widget name | `dot` | 任意。ダッシュボードでの識別用 |
-| Hostnames | `dot.okamomedia.tokyo` | **実際にアクセスされるドメインを正確に**。最大 10 個。`localhost` は登録しても開発では使えない（[5. ローカル開発](#5-ローカル開発)） |
+| Hostnames | `dot.okamomedia.tokyo` | **実際にアクセスされるドメインを正確に**。最大 10 個。`localhost` は登録しても開発では使えない（[6. ローカル開発](#6-ローカル開発)） |
 | Widget Mode | `Managed` | 通常はクリック不要。リスクの高い訪問者だけ追加チャレンジ |
 
 「Skip future security rule challenges for verified visitors」（Pre-clearance）は **オフ**のまま。
 
-### 4-3. キーを取得する
+### 5-3. キーを取得する
 
 ![Site key と Secret key](./screenshot/turnstile_add_03.png)
 
@@ -119,7 +165,7 @@ sequenceDiagram
 > とはいえ Secret key はパスワード相当。`.env` は `.gitignore` 済み（`.env*`）で、
 > リポジトリやスクリーンショットに載せないこと（本ドキュメントの画像はマスク済み）。
 
-## 5. ローカル開発
+## 6. ローカル開発
 
 本番のキーは `localhost` では動作しない（ホスト名未登録のため `110200 Domain not authorized`）。
 そのため **`.env.development.local`**（`npm run dev` 時のみ `.env` より優先・gitignore 対象）で
@@ -139,7 +185,7 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 `.env` は本番用の実キーのまま（`./deploy.sh` は `.env` しか読まない）。
 両方とも未設定にすれば、ウィジェット非表示・検証なしで従来どおり動作する。
 
-## 6. 環境変数とデプロイ（Cloud Run）
+## 7. 環境変数とデプロイ（Cloud Run）
 
 | 変数名 | 用途 | 渡し方 |
 | --- | --- | --- |
@@ -175,7 +221,7 @@ gcloud run deploy dot-pixel-art \
 シークレットキーを Secret Manager に移す場合は `--set-env-vars` の代わりに
 `--set-secrets="TURNSTILE_SECRET_KEY=TURNSTILE_SECRET_KEY:latest"` を使う。
 
-## 7. 動作確認
+## 8. 動作確認
 
 ```bash
 # トークン無し → 403 TURNSTILE_FAILED
@@ -188,11 +234,15 @@ curl -s -X POST https://challenges.cloudflare.com/turnstile/v0/siteverify \
   -d "secret=${TURNSTILE_SECRET_KEY}" -d "response=XXXX.DUMMY.TOKEN.XXXX"
 ```
 
-ブラウザでは「私はロボットではありません」が表示され、チェック後に送信できること。
+ブラウザで `https://dot.okamomedia.tokyo` を開くと、フォーム下部にウィジェットが表示される。
+通過すると「成功しました！」に変わり、そのまま送信できる。
+
+![本番ドメインでの Turnstile 通過（成功しました）](./screenshot/dot.png)
+
 自動化ブラウザ（Playwright 等）ではチャレンジを通過できずトークンが発行されないことがある
 （= Turnstile が機能している状態）。
 
-## 8. Pre-clearance（セキュリティルールのスキップ）
+## 9. Pre-clearance（セキュリティルールのスキップ）
 
 **無効のまま運用する。**
 
@@ -206,7 +256,7 @@ curl -s -X POST https://challenges.cloudflare.com/turnstile/v0/siteverify \
 Managed Challenge を使う場合は、二重チャレンジを避けるために有効化を検討する。
 ただし Challenge Passage（既定 30 分）の間はセキュリティルールを素通りする点はトレードオフ。
 
-## 9. 前提が変わったときの要注意事項
+## 10. 前提が変わったときの要注意事項
 
 | 前提 | 変わった場合に起きること / 対応 |
 | --- | --- |
