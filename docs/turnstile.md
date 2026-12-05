@@ -15,13 +15,13 @@ Turnstile は reCAPTCHA のような画像パズルを基本的に出さず、�
 | Cloudflare の関与 | **DNS のみ**（グレークラウド）。リクエストは Cloudflare のエッジを経由しない |
 | Cloudflare プラン | Free |
 | ウィジェット | 名前 `dot` / モード `Managed` / ホスト名は `dot.okamomedia.tokyo` のみ |
-| Pre-clearance | 無効（理由は [9. Pre-clearance](#9-pre-clearanceセキュリティルールのスキップ)） |
+| Pre-clearance | 無効（理由は [10. Pre-clearance](#10-pre-clearanceセキュリティルールのスキップ)） |
 | キーの置き場所 | サイトキー: ビルド時に JS へ埋め込み / シークレットキー: Cloud Run の環境変数 |
 
 `dot-pixel-art-618998311123.asia-northeast1.run.app` も同じサービスを指すが、
 ウィジェットのホスト名に登録していないため、**この URL では Turnstile が動かない**
 （`110200 Domain not authorized` になり送信できない）。run.app も常用するなら
-ホスト名に追加すること（[10. 前提が変わったとき](#10-前提が変わったときの要注意事項)）。
+ホスト名に追加すること（[11. 前提が変わったとき](#11-前提が変わったときの要注意事項)）。
 
 ## 2. Google reCAPTCHA との違い
 
@@ -128,7 +128,7 @@ flowchart LR
 > Turnstile はレート制限ではない。突破できるボット（実ブラウザ + 住宅用プロキシ、
 > CAPTCHA 解決サービス）は存在し、通過後は解いた速度で投げられる。
 > 悪用が増えた場合は IP 単位のレート制限の追加を検討する
-> （[10. 前提が変わったとき](#10-前提が変わったときの要注意事項)）。
+> （[11. 前提が変わったとき](#11-前提が変わったときの要注意事項)）。
 
 ## 5. キーの発行手順
 
@@ -242,7 +242,34 @@ curl -s -X POST https://challenges.cloudflare.com/turnstile/v0/siteverify \
 自動化ブラウザ（Playwright 等）ではチャレンジを通過できずトークンが発行されないことがある
 （= Turnstile が機能している状態）。
 
-## 9. Pre-clearance（セキュリティルールのスキップ）
+## 9. 分析（Challenge outcomes）
+
+Cloudflare ダッシュボード → **Turnstile** → ウィジェット `dot` → **Analytics** で、
+チャレンジの発行数と結果を確認できる。Free プランの保持期間は **最大 7 日**。
+
+![Turnstile Analytics（Challenge outcomes）](./screenshot/turnstile_report_01.png)
+
+| 指標 | 意味 |
+| --- | --- |
+| Challenges issued | ウィジェットがチャレンジを発行した回数 |
+| Challenges solved / unsolved | 通過した回数 / 通過しなかった回数 |
+| Likely human / Likely bot | Cloudflare が推定した訪問者の内訳（%） |
+
+読み方の目安:
+
+- **unsolved が増える** → ボットの試行、または正規ユーザーの失敗（ウィジェット設定ミス、
+  拡張機能・広告ブロッカーによるスクリプト遮断など）。急増したら [8. 動作確認](#8-動作確認) の
+  手順で実ブラウザから通るか確認する
+- **likely bot が増える** → 攻撃の兆候。ただしヘッドレスブラウザでの動作確認や
+  自動テストもここに計上されるため、検証直後は数字が偏る
+- この画面の数値は `/api/generate` の成功数**ではない**。チャレンジを通過しても送信しなかった
+  ケースを含むため、生成回数は Cloud Run / Gemini 側のログやクォータで見る
+
+> 上のスクリーンショットはデプロイ直後の検証時点（Last 24 hours）のもの。
+> 13 issued / 9 solved / 4 unsolved、likely human 69.23% / likely bot 30.77%。
+> 自動操作ブラウザでの確認分が unsolved に含まれる。
+
+## 10. Pre-clearance（セキュリティルールのスキップ）
 
 **無効のまま運用する。**
 
@@ -256,7 +283,7 @@ curl -s -X POST https://challenges.cloudflare.com/turnstile/v0/siteverify \
 Managed Challenge を使う場合は、二重チャレンジを避けるために有効化を検討する。
 ただし Challenge Passage（既定 30 分）の間はセキュリティルールを素通りする点はトレードオフ。
 
-## 10. 前提が変わったときの要注意事項
+## 11. 前提が変わったときの要注意事項
 
 | 前提 | 変わった場合に起きること / 対応 |
 | --- | --- |
