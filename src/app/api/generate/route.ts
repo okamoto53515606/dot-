@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { generatePixelArtData } from '@/ai/flows/generate-pixel-art-data';
 import { ModerationBlockedError, isModerationBlockedError } from '@/lib/moderation';
+import { verifyTurnstileToken } from '@/lib/turnstile';
+import type { PixelArtInput } from '@/lib/types';
 
 /**
  * @swagger
@@ -21,11 +23,16 @@ import { ModerationBlockedError, isModerationBlockedError } from '@/lib/moderati
  *               movement:
  *                 type: string
  *                 description: The movement pattern for the pixel art (e.g., 'move up and down').
+ *               turnstileToken:
+ *                 type: string
+ *                 description: Cloudflare Turnstile のウィジェットが発行するトークン。TURNSTILE_SECRET_KEY が設定されている環境では必須。
  *     responses:
  *       200:
  *         description: Successfully generated pixel art data.
  *       400:
  *         description: Invalid input provided by the user.
+ *       403:
+ *         description: ボット対策（Cloudflare Turnstile）の検証に失敗しました。
  *       500:
  *         description: Internal server error with detailed error information.
  */
@@ -51,10 +58,40 @@ function toErrorInfo(error: unknown): { message?: string; stack?: string; detail
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: { code: 'INVALID_JSON', message: 'リクエストボディがJSONとして解釈できません。' } },
+        { status: 400 }
+      );
+    }
+
+    const { turnstileToken, ...input } = (body ?? {}) as {
+      turnstileToken?: unknown;
+      [key: string]: unknown;
+    };
+
+    // ボット対策（Cloudflare Turnstile）。
+    // TURNSTILE_SECRET_KEY が未設定の環境では検証はスキップされます。
+    const turnstile = await verifyTurnstileToken(
+      typeof turnstileToken === 'string' ? turnstileToken : undefined
+    );
+    if (!turnstile.ok) {
+      const message =
+        turnstile.reason === 'missing-token'
+          ? 'ボット判定が完了していません。ページを再読み込みしてお試しください。'
+          : 'ボット判定に失敗しました。ページを再読み込みしてお試しください。';
+      console.warn('[API /api/generate] Turnstile verification failed:', turnstile.reason, turnstile.errorCodes);
+      return NextResponse.json(
+        { error: { code: 'TURNSTILE_FAILED', message } },
+        { status: 403 }
+      );
+    }
 
     // Gemini 呼び出し。入力スキーマの検証は generatePixelArtData 内で行う。
-    const result = await generatePixelArtData(body);
+    const result = await generatePixelArtData(input as PixelArtInput);
 
     // 成功した結果を返します。
     return NextResponse.json(result);

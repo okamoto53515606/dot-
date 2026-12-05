@@ -29,6 +29,26 @@ else
   ENV_VARS="GOOGLE_GENAI_API_KEY=${GOOGLE_GENAI_API_KEY},TYPESAFE_API_KEY=${TYPESAFE_API_KEY}"
 fi
 
+# --- Cloudflare Turnstile（ボット対策） ---------------------------------
+# サイトキーは next build 時に JS へ埋め込まれるため、Cloud Build の
+# --build-arg として渡す（Cloud Run の実行時 env では間に合わない）
+TURNSTILE_SITE_KEY="${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}"
+
+if [ -n "$TURNSTILE_SECRET_KEY" ]; then
+  ENV_VARS="${ENV_VARS},TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY}"
+fi
+
+if [ -n "$TURNSTILE_SECRET_KEY" ] && [ -z "$TURNSTILE_SITE_KEY" ]; then
+  echo "エラー: TURNSTILE_SECRET_KEY だけが設定されています"
+  echo "      -> サイトキーが無いとウィジェットが出ず、全リクエストが 403 になります"
+  echo "      -> .env に NEXT_PUBLIC_TURNSTILE_SITE_KEY も設定してください"
+  exit 1
+fi
+
+if [ -z "$TURNSTILE_SECRET_KEY" ] && [ -n "$TURNSTILE_SITE_KEY" ]; then
+  echo "警告: サイトキーのみ設定されています（サーバー側の検証は行われません）"
+fi
+
 echo "========================================"
 echo "  ドット絵アニメジェネレータ デプロイ"
 echo "  プロジェクト: ${PROJECT}"
@@ -58,7 +78,7 @@ gcloud builds submit \
   --config=cloudbuild.yaml \
   --project=${PROJECT} \
   --region=${REGION} \
-  --substitutions=_IMAGE_TAG=${IMAGE_TAG}
+  --substitutions=_IMAGE_TAG=${IMAGE_TAG},_NEXT_PUBLIC_TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY}
 
 # Step 3: Cloud Run にデプロイ
 echo ""

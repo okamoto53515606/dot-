@@ -10,6 +10,11 @@ RUN npm install --legacy-peer-deps
 # ---- Stage 2: Build ----
 FROM node:24-slim AS builder
 WORKDIR /app
+
+# NEXT_PUBLIC_* は next build 時に JS へ埋め込まれるため、ビルド時に受け取る
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 

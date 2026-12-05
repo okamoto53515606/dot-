@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -16,9 +17,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
-import type { PixelArtInput } from '@/lib/types';
+import type { GenerateRequest } from '@/lib/types';
 import { MOVEMENT_PATTERNS } from '@/lib/constants';
 import type { MovementPattern } from '@/lib/types';
+import TurnstileWidget from '@/app/components/turnstile-widget';
 
 const formSchema = z.object({
   prompt: z.string()
@@ -28,12 +30,22 @@ const formSchema = z.object({
 });
 
 type GeneratorFormProps = {
-  onGenerate: (data: PixelArtInput) => void;
+  onGenerate: (data: GenerateRequest) => void;
   isLoading: boolean;
   onMovementChange: (pattern: MovementPattern) => void;
+  /** Cloudflare Turnstile のサイトキー（未設定ならウィジェット非表示・検証なし） */
+  turnstileSiteKey?: string;
+  /** 生成のたびにインクリメントされるとウィジェットをリセットする */
+  turnstileResetKey?: number;
 };
 
-export default function GeneratorForm({ onGenerate, isLoading, onMovementChange }: GeneratorFormProps) {
+export default function GeneratorForm({
+  onGenerate,
+  isLoading,
+  onMovementChange,
+  turnstileSiteKey,
+  turnstileResetKey = 0,
+}: GeneratorFormProps) {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -42,8 +54,20 @@ export default function GeneratorForm({ onGenerate, isLoading, onMovementChange 
     },
   });
 
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileError, setTurnstileError] = useState<string | null>(null);
+
   function onSubmit(values: z.infer<typeof formSchema>) {
-    onGenerate(values);
+    if (turnstileSiteKey && !turnstileToken) {
+      setTurnstileError('ボット判定が完了していません。「成功しました」と表示されるまでお待ちください。');
+      return;
+    }
+
+    setTurnstileError(null);
+    // トークンは1回限り有効なため、送信時点で消費済みとして破棄する
+    // （ウィジェットの再検証は turnstileResetKey 経由で親がリセットする）
+    setTurnstileToken(null);
+    onGenerate({ ...values, turnstileToken: turnstileToken ?? undefined });
   }
 
   return (
@@ -96,6 +120,19 @@ export default function GeneratorForm({ onGenerate, isLoading, onMovementChange 
         <Button type="submit" disabled={isLoading} className="w-full">
           {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> 生成中...</> : 'ドット絵を生成'}
         </Button>
+        {turnstileSiteKey && (
+          <div className="space-y-1">
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              onToken={setTurnstileToken}
+              resetKey={turnstileResetKey}
+              className="flex justify-center"
+            />
+            {turnstileError && (
+              <p className="text-sm font-medium text-destructive" role="alert">{turnstileError}</p>
+            )}
+          </div>
+        )}
       </form>
     </Form>
   );

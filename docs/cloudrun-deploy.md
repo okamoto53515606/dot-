@@ -67,6 +67,8 @@ gcloud run deploy dot-pixel-art \
 
 > **重要**: `GOOGLE_GENAI_API_KEY` は `.env` ファイルに書かれている実際のAPIキーに置き換えてください。
 
+> **ボット対策（Cloudflare Turnstile）**: `.env` に `NEXT_PUBLIC_TURNSTILE_SITE_KEY`（Site Key）と `TURNSTILE_SECRET_KEY`（Secret Key）を書けば `deploy.sh` が自動で振り分けます（サイトキーは Cloud Build の `--build-arg`、シークレットキーは Cloud Run の `--set-env-vars`）。手順の詳細は [turnstile.md](./turnstile.md) を参照してください。
+
 ## 4. デプロイ確認
 
 ```bash

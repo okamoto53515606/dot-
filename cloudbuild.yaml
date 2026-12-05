@@ -4,8 +4,16 @@ steps:
       - 'build'
       - '-t'
       - '${_IMAGE_TAG}'
+      # Turnstile のサイトキーは next build 時に JS へ埋め込まれる
+      - '--build-arg'
+      - 'NEXT_PUBLIC_TURNSTILE_SITE_KEY=${_NEXT_PUBLIC_TURNSTILE_SITE_KEY}'
       - '.'
 images:
   - '${_IMAGE_TAG}'
+
+# 未指定時にビルドが失敗しないよう空文字を既定値にする（未設定ならウィジェット非表示）
+substitutions:
+  _NEXT_PUBLIC_TURNSTILE_SITE_KEY: ''
+
 options:
   logging: CLOUD_LOGGING_ONLY

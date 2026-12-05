@@ -1,5 +1,8 @@
 # Settings to manage and configure a Firebase App Hosting backend.
 # https://firebase.google.com/docs/app-hosting/configure
+#
+# ※現在の本番は Cloud Run（サービス `dot-pixel-art`）で、このファイルは使われていません。
+#   Turnstile の設定を含むデプロイ手順は docs/cloudrun-deploy.md / docs/turnstile.md を参照。
 
 runConfig:
   # Increase this value if you'd like to automatically spin up

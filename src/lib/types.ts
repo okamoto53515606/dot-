@@ -10,6 +10,15 @@ export const PixelArtInputSchema = z.object({
 export type PixelArtInput = z.infer<typeof PixelArtInputSchema>;
 
 /**
+ * /api/generate へのリクエスト全体。
+ * ボット対策（Cloudflare Turnstile）のトークンを入力とは別枠で持ちます。
+ */
+export const GenerateRequestSchema = PixelArtInputSchema.extend({
+  turnstileToken: z.string().optional(),
+});
+export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
+
+/**
  * ドット絵生成の出力データ構造をZodスキーマで定義します。
  * これがAIによって生成されるドット絵の構造になります。
  */

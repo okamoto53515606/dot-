@@ -7,7 +7,7 @@ import CodeOutput from '@/app/components/code-output';
 import { Toaster } from '@/components/ui/toaster';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent } from '@/components/ui/card';
-import type { PixelArtData, MovementPattern, PixelArtInput } from '@/lib/types';
+import type { PixelArtData, MovementPattern, GenerateRequest } from '@/lib/types';
 import { getFullJsCode } from '@/lib/code-templates';
 
 // PixelArtDataの初期状態を定義
@@ -22,6 +22,9 @@ export default function MainPage() {
   const [pixelArtData, setPixelArtData] = useState<PixelArtData>(defaultPixelArtData);
   const [isLoading, setIsLoading] = useState(false);
   const [movementPattern, setMovementPattern] = useState<MovementPattern>('walking');
+  // 1回の生成でTurnstileトークンは消費されるため、完了ごとにウィジェットをリセットする
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const { toast } = useToast();
 
   useEffect(() => {
@@ -70,7 +73,7 @@ export default function MainPage() {
     }
   }, [pixelArtData, movementPattern, toast]);
 
-  const handleGenerate = async (data: PixelArtInput) => {
+  const handleGenerate = async (data: GenerateRequest) => {
     setIsLoading(true);
     setPixelArtData(defaultPixelArtData); // This will trigger the cleanup in useEffect
 
@@ -117,6 +120,7 @@ export default function MainPage() {
       });
     } finally {
       setIsLoading(false);
+      setTurnstileResetKey((key) => key + 1);
     }
   };
 
@@ -138,6 +142,8 @@ export default function MainPage() {
               onGenerate={handleGenerate} 
               isLoading={isLoading} 
               onMovementChange={setMovementPattern} 
+              turnstileSiteKey={turnstileSiteKey}
+              turnstileResetKey={turnstileResetKey}
             />
           </div>
           <div className="space-y-8">
