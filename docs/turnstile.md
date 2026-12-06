@@ -215,7 +215,7 @@ gcloud builds submit --config=cloudbuild.yaml \
 
 gcloud run deploy dot-pixel-art \
   --image=<タグ> --region=asia-northeast1 --project=okamo1-153103 \
-  --set-env-vars="GOOGLE_GENAI_API_KEY=***,TYPESAFE_API_KEY=***,TURNSTILE_SECRET_KEY=<Secret key>"
+  --set-env-vars="QWEN_CLOUD_API_KEY=***,AI_PROVIDER=qwen,TYPESAFE_API_KEY=***,TURNSTILE_SECRET_KEY=<Secret key>"
 ```
 
 シークレットキーを Secret Manager に移す場合は `--set-env-vars` の代わりに

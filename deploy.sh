@@ -16,17 +16,32 @@ if [ -f .env ]; then
   export $(grep -v '^#' .env | xargs)
 fi
 
-if [ -z "$GOOGLE_GENAI_API_KEY" ]; then
-  echo "エラー: .env に GOOGLE_GENAI_API_KEY が設定されていません"
+if [ -z "$QWEN_CLOUD_API_KEY" ]; then
+  echo "エラー: .env に QWEN_CLOUD_API_KEY が設定されていません"
   exit 1
+fi
+
+# --set-env-vars は既存の環境変数を丸ごと置き換える。
+# ここに列挙しない変数（旧 GOOGLE_GENAI_API_KEY など）は Cloud Run から削除される。
+ENV_VARS="AI_PROVIDER=qwen,QWEN_CLOUD_API_KEY=${QWEN_CLOUD_API_KEY}"
+
+# 既定は Singapore（無料枠の対象リージョン）。東京などへ切り替えるときだけ .env で上書きする。
+if [ -n "$QWEN_BASE_URL" ]; then
+  ENV_VARS="${ENV_VARS},QWEN_BASE_URL=${QWEN_BASE_URL}"
+fi
+if [ -n "$QWEN_MODEL" ]; then
+  ENV_VARS="${ENV_VARS},QWEN_MODEL=${QWEN_MODEL}"
 fi
 
 if [ -z "$TYPESAFE_API_KEY" ]; then
   echo "警告: .env に TYPESAFE_API_KEY が設定されていません"
   echo "      -> 入力モデレーション（jev）は本番で無効になります（fail-open）"
-  ENV_VARS="GOOGLE_GENAI_API_KEY=${GOOGLE_GENAI_API_KEY}"
 else
-  ENV_VARS="GOOGLE_GENAI_API_KEY=${GOOGLE_GENAI_API_KEY},TYPESAFE_API_KEY=${TYPESAFE_API_KEY}"
+  ENV_VARS="${ENV_VARS},TYPESAFE_API_KEY=${TYPESAFE_API_KEY}"
+fi
+
+if [ -n "$GOOGLE_GENAI_API_KEY" ]; then
+  echo "情報: GOOGLE_GENAI_API_KEY は Cloud Run へ送りません（このデプロイで削除されます）"
 fi
 
 # --- Cloudflare Turnstile（ボット対策） ---------------------------------

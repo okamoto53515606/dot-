@@ -9,7 +9,7 @@ import type { PixelArtInput } from '@/lib/types';
  * /api/generate:
  *   post:
  *     summary: Generates pixel art data based on a user prompt.
- *     description: This endpoint receives a user's prompt, invokes Gemini via @google/genai to generate pixel art, and returns the generated data including a pixel map, color palette, and SVG string.
+ *     description: This endpoint receives a user's prompt and generates pixel art data (a pixel map, color palette, and SVG string) with the configured AI provider (Qwen Cloud by default).
  *     requestBody:
  *       required: true
  *       content:
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Gemini 呼び出し。入力スキーマの検証は generatePixelArtData 内で行う。
+    // AI 呼び出し（既定は Qwen Cloud）。入力スキーマの検証は generatePixelArtData 内で行う。
     const result = await generatePixelArtData(input as PixelArtInput);
 
     // 成功した結果を返します。

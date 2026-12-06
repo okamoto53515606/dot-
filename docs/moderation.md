@@ -74,7 +74,7 @@ Cloud Run / Firebase App Hosting の**環境変数として注入**してくだ�
 
 ```bash
 gcloud run deploy dot-pixel-art ... \
-  --set-env-vars="GOOGLE_GENAI_API_KEY=...,TYPESAFE_API_KEY=..."
+  --set-env-vars="QWEN_CLOUD_API_KEY=...,TYPESAFE_API_KEY=..."
 ```
 
 未設定の場合、モデレーションは**エラーログを出しつつ無効化**されます（fail-open）。

@@ -62,10 +62,12 @@ gcloud run deploy dot-pixel-art \
   --max-instances=1 \
   --min-instances=0 \
   --timeout=300 \
-  --set-env-vars="GOOGLE_GENAI_API_KEY=<あなたのGemini APIキー>"
+  --set-env-vars="QWEN_CLOUD_API_KEY=<あなたのQwen Cloud APIキー>,AI_PROVIDER=qwen"
 ```
 
-> **重要**: `GOOGLE_GENAI_API_KEY` は `.env` ファイルに書かれている実際のAPIキーに置き換えてください。
+> **重要**: `QWEN_CLOUD_API_KEY` は `.env` ファイルに書かれている実際のAPIキーに置き換えてください。
+> `--set-env-vars` は環境変数を丸ごと置き換えるため、旧 `GOOGLE_GENAI_API_KEY` は指定しなければ削除されます。
+> キーのリージョンと接続先は一致させる必要があります（既定は Singapore。別リージョンなら `QWEN_BASE_URL` も指定）。
 
 > **ボット対策（Cloudflare Turnstile）**: `.env` に `NEXT_PUBLIC_TURNSTILE_SITE_KEY`（Site Key）と `TURNSTILE_SECRET_KEY`（Secret Key）を書けば `deploy.sh` が自動で振り分けます（サイトキーは Cloud Build の `--build-arg`、シークレットキーは Cloud Run の `--set-env-vars`）。手順の詳細は [turnstile.md](./turnstile.md) を参照してください。
 
@@ -126,7 +128,7 @@ gcloud run deploy dot-pixel-art \
   --max-instances=1 \
   --min-instances=0 \
   --timeout=300 \
-  --set-env-vars="GOOGLE_GENAI_API_KEY=<あなたのGemini APIキー>"
+  --set-env-vars="QWEN_CLOUD_API_KEY=<あなたのQwen Cloud APIキー>,AI_PROVIDER=qwen"
 ```
 
 ---
